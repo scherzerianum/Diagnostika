@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Диагностика антуриумов — Помощник цветовода</title>
+    <style>
+        :root {
+            --bg-color: #f4f7f4;
+            --card-bg: #ffffff;
+            --primary: #2e6f40;
+            --primary-hover: #235631;
+            --text-main: #1f2922;
+            --text-muted: #5c6b60;
+            --border-color: #dce5de;
+            --result-bg: #eef5f0;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 16px; }
+        .container { background: var(--card-bg); max-width: 540px; width: 100%; border-radius: 20px; box-shadow: 0 10px 30px rgba(31, 41, 34, 0.08); padding: 28px 24px; border: 1px solid var(--border-color); }
+        .header { text-align: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border-color); }
+        .header h1 { font-size: 20px; color: var(--primary); margin-bottom: 6px; }
+        .header p { font-size: 13px; color: var(--text-muted); }
+        .question-text { font-size: 18px; font-weight: 600; line-height: 1.4; margin-bottom: 20px; }
+        .options { display: flex; flex-direction: column; gap: 12px; }
+        .btn-option { background: #ffffff; border: 2px solid var(--border-color); color: var(--text-main); padding: 14px 18px; border-radius: 12px; font-size: 15px; text-align: left; cursor: pointer; transition: all 0.2s ease; font-weight: 500; }
+        .btn-option:hover { border-color: var(--primary); background-color: var(--result-bg); }
+        .result-box { background: var(--result-bg); border-left: 4px solid var(--primary); padding: 18px; border-radius: 12px; margin-bottom: 20px; }
+        .result-title { font-size: 17px; font-weight: 700; color: var(--primary); margin-bottom: 10px; }
+        .result-desc { font-size: 15px; line-height: 1.55; white-space: pre-line; }
+        .nav-controls { display: flex; justify-content: space-between; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-color); }
+        .btn-nav { background: none; border: none; color: var(--text-muted); font-size: 14px; cursor: pointer; padding: 6px 10px; border-radius: 8px; }
+        .btn-nav:hover { background: #eef2ef; color: var(--text-main); }
+        .btn-restart { background: var(--primary); color: #fff; border: none; padding: 12px 20px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; width: 100%; }
+        .btn-restart:hover { background: var(--primary-hover); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>🌿 Экспресс-диагностика антуриума</h1>
+        <p>Отвечайте на вопросы, чтобы найти причину проблемы</p>
+    </div>
+    <div id="app"></div>
+    <div class="nav-controls" id="nav-controls" style="display: none;">
+        <button class="btn-nav" onclick="goBack()">← Назад</button>
+        <button class="btn-nav" onclick="restart()">Начать заново</button>
+    </div>
+</div>
+
+<script>
+    const tree = {
+        start: {
+            question: "Что именно беспокоит в состоянии растения?",
+            options: [
+                { text: "Мельчают цветы или перестало цвести", next: "flowers_roots" },
+                { text: "Желтеют, сохнут или покрываются пятнами листья", next: "leaves_roots" },
+                { text: "Куст вянет, листья поникли, шатается в горшке", next: "wilt_roots" }
+            ]
+        },
+        flowers_roots: {
+            question: "Вы доставали растение из горшка и смотрели корни?",
+            options: [
+                { text: "Да, смотрел(а)", next: "flowers_roots_checked" },
+                { text: "Нет, не смотрел(а)", next: "flowers_no_roots" }
+            ]
+        },
+        flowers_roots_checked: {
+            question: "Как выглядят корни?",
+            options: [
+                { text: "Светлые, упругие, плотные (здоровые)", next: "res_flowers_healthy_roots" },
+                { text: "Есть темные, мягкие или пустые корни", next: "res_root_rot" }
+            ]
+        },
+        flowers_no_roots: {
+            question: "Как давно растение растет в этом грунте без полной пересадки?",
+            options: [
+                { text: "Больше 1,5–2 лет", next: "res_old_soil" },
+                { text: "Пересаживали недавно (меньше года назад)", next: "res_light_food" }
+            ]
+        },
+        leaves_roots: {
+            question: "Смотрели состояние корневой системы?",
+            options: [
+                { text: "Да, корни здоровые и светлые", next: "leaves_pests" },
+                { text: "Да, часть корней подгнила или высохла", next: "res_root_rot" },
+                { text: "Нет, корни не смотрел(а)", next: "leaves_no_roots" }
+            ]
+        },
+        leaves_pests: {
+            question: "Есть ли на обратной стороне листа липкий налет, паутинка или мелкие точки?",
+            options: [
+                { text: "Да, есть следы вредителей", next: "res_pests" },
+                { text: "Нет, лист чистый, без вредителей", next: "leaves_conditions" }
+            ]
+        },
+        leaves_conditions: {
+            question: "В каких условиях стоит растение?",
+            options: [
+                { text: "Грунт часто влажный + прохладный воздух или сквозняки", next: "res_fungal_infection" },
+                { text: "В квартире тепло, воздух сухой, полив водопроводной водой", next: "res_dry_air_water" }
+            ]
+        },
+        leaves_no_roots: {
+            question: "Как быстро просыхает грунт после полива?",
+            options: [
+                { text: "Долго стоит мокрым (больше 5–7 дней)", next: "leaves_no_roots_cold" },
+                { text: "Просыхает быстро (за 1–3 дня)", next: "res_dry_air_water" }
+            ]
+        },
+        leaves_no_roots_cold: {
+            question: "Стоит ли горшок в прохладном месте или на сквозняке (холодный подоконник, проветривание)?",
+            options: [
+                { text: "Да, бывает холодно или дует от окна", next: "res_fungal_infection" },
+                { text: "Нет, стоит в тепле без сквозняков", next: "res_overwater_check" }
+            ]
+        },
+        wilt_roots: {
+            question: "Грунт сейчас влажный или сухой?",
+            options: [
+                { text: "Влажный, но листья все равно вялые или сохнут", next: "wilt_roots_check" },
+                { text: "Сухой как камень", next: "res_underwater" }
+            ]
+        },
+        wilt_roots_check: {
+            question: "Вы проверяли корни при этом влажном грунте?",
+            options: [
+                { text: "Да, корни на вид хорошие, но растение гибнет", next: "res_fungal_infection" },
+                { text: "Да, корни гнилые / Нет, еще не смотрел(а)", next: "res_root_rot" }
+            ]
+        },
+        res_fungal_infection: {
+            title: "Диагноз: грибковая инфекция (на фоне сырости и сквозняков)",
+            text: "Постоянное переувлажнение в сочетании с холодным воздухом и сквозняками провоцирует развитие грибковой инфекции (фузариоз, антракноз, септориоз и др.). Коварство в том, что корни первое время могут выглядеть внешне здоровыми, но сосуды уже поражены — листья продолжают сохнуть и отмирать даже при влажном грунте, а растение гибнет.\n\nПлан спасения:\n1. Срочно уберите растение со сквозняка и холодного подоконника в теплое светлое место.\n2. Отрежьте все сильно пораженные и усыхающие листья (срез обработайте).\n3. Проведите курс лечения системными фунгицидами (например, Фундазол, Скор, Топаз, Чистоцвет или Превикур Энерджи) — опрыскайте по листу и пролейте грунт согласно инструкции (обычно требуется 2–3 обработки с интервалом 7–10 дней).\n4. Сократите полив: давайте верхнему слою грунта просыхать между поливами."
+        },
+        res_flowers_healthy_roots: {
+            title: "Вероятная причина: нехватка света или перекос в питании",
+            text: "Если корни в порядке, а соцветия мельчают:\n1. Проверьте лампу: светодиоды за 1,5–2 года теряют до 30% яркости, хотя глазу это незаметно.\n2. Смените удобрение: уберите избыток азота и добавьте подкормки с калием, фосфором и магнием.\n3. Осмотрите куст: если в горшке выросло много боковых деток, они конкурируют за ресурсы и мельчают — куст пора разделить."
+        },
+        res_old_soil: {
+            title: "Вероятная причина: старение и защелачивание грунта",
+            text: "За 1,5–2 года кора и торф разлагаются, уплотняются, а соли от воды сдвигают pH в щелочную сторону. В таких условиях корни перестают усваивать фосфор и калий, поэтому цветы мельчают.\n\nЧто делать: аккуратно достать куст, убрать старый слежавшийся грунт и пересадить в свежий рыхлый слабокислый субстрат."
+        },
+        res_light_food: {
+            title: "Вероятная причина: условия содержания (свет или температура)",
+            text: "Обратите внимание на два фактора:\n1. Постоянный подогрев (теплая полка/батарея) без ночного снижения температуры заставляет антуриум гнать цветоносы слишком быстро — покрывало не успевает набрать размер.\n2. Недостаточная мощность освещения или выгоревшая фитолампа."
+        },
+        res_root_rot: {
+            title: "Диагноз: корневая гниль (нарушение работы корней)",
+            text: "Когда корни подгнивают, растение не может качать воду и питание к листьям и цветам.\n\nПлан спасения:\n1. Достаньте растение и полностью очистите корни от старого грунта.\n2. Обрежьте всё темное, мягкое и склизкое до живой светлой ткани.\n3. Замочите корни в растворе фунгицида (например, Превикур Энерджи или Максим) на 20–30 минут.\n4. Посадите в минимальный по размеру прозрачный стаканчик с рыхлым воздухопроницаемым субстратом."
+        },
+        res_pests: {
+            title: "Диагноз: вредители (клещ, трипс или щитовка)",
+            text: "Необходимо провести курс из 2–3 обработок с интервалом 5–7 дней:\n• От клеща используйте акарициды (Оберон Рапид, Санмайт, Вертимек).\n• От трипса и щитовки — системные инсектициды (Актара, Теппеки, Моспилан).\nОбязательно изолируйте растение от остальной коллекции на время лечения."
+        },
+        res_dry_air_water: {
+            title: "Вероятная причина: жесткая вода или сухой воздух",
+            text: "Кончики и края листьев часто сохнут из-за низкой влажности воздуха или полива жесткой водопроводной водой (накопление солей кальция и хлора).\n\nЧто делать: переведите полив на отстоянную/фильтрованную воду, уберите горшок от горячих батарей и проверьте, не слишком ли плотный грунт."
+        },
+        res_overwater_check: {
+            title: "Риск залива: нужно срочно проверить корни!",
+            text: "Если грунт не просыхает дольше 5–7 дней, корни задыхаются без кислорода и начинают гнить.\n\nРекомендация: не ждите ухудшения — достаньте ком из горшка, осмотрите корни и замените грунт на более рыхлый (с добавлением коры, перлита, кокосовых чипсов)."
+        },
+        res_underwater: {
+            title: "Диагноз: пересушка кома",
+            text: "Не заливайте пересушенное растение сразу большим объемом воды — отмершие от засухи тонкие корешки могут моментально сгнить.\n\nЧто делать: отпаивайте постепенно (малыми порциями теплой воды по краю горшка в 2–3 приема за день). Если через сутки тургор не вернулся — проверьте корни."
+        }
+    };
+
+    let historyStack = ['start'];
+
+    function render() {
+        const currentId = historyStack[historyStack.length - 1];
+        const node = tree[currentId];
+        const app = document.getElementById('app');
+        const nav = document.getElementById('nav-controls');
+
+        nav.style.display = historyStack.length > 1 ? 'flex' : 'none';
+
+        if (node.options) {
+            let html = `<div class="question-text">${node.question}</div><div class="options">`;
+            node.options.forEach(opt => {
+                html += `<button class="btn-option" onclick="selectOption('${opt.next}')">${opt.text}</button>`;
+            });
+            html += `</div>`;
+            app.innerHTML = html;
+        } else {
+            app.innerHTML = `
+                <div class="result-box">
+                    <div class="result-title">${node.title}</div>
+                    <div class="result-desc">${node.text}</div>
+                </div>
+                <button class="btn-restart" onclick="restart()">Пройти диагностику заново</button>
+            `;
+        }
+    }
+
+    function selectOption(nextId) {
+        if (tree[nextId]) {
+            historyStack.push(nextId);
+            render();
+        }
+    }
+
+    function goBack() {
+        if (historyStack.length > 1) {
+            historyStack.pop();
+            render();
+        }
+    }
+
+    function restart() {
+        historyStack = ['start'];
+        render();
+    }
+
+    render();
+</script>
+
+</body>
+</html>
